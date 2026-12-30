@@ -62,12 +62,17 @@ jobs:
         run: |
           export KEYSTORE_FILE="$RUNNER_TEMP/udo.jks"
           printf %s "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
-          ./gradlew :app:assembleRelease --console=plain
+          ./gradlew :app:assembleRelease :app:bundleRelease --console=plain
           rm "$KEYSTORE_FILE"
           cp app/build/outputs/apk/release/app-release.apk Udo-Android.apk
+          cp app/build/outputs/bundle/release/app-release.aab Udo-GooglePlay.aab
+          jarsigner -verify Udo-GooglePlay.aab | grep -q "jar verified"
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --min-sdk-version 24 Udo-Android.apk
       - uses: actions/upload-artifact@v4
         with: { name: android, if-no-files-found: error, path: android/Udo-Android.apk }
+      # For uploading to Google Play by hand. Not part of the public release.
+      - uses: actions/upload-artifact@v4
+        with: { name: google-play, if-no-files-found: error, path: android/Udo-GooglePlay.aab }
 
   # Windows and Android go out as soon as they are ready. Mac machines at GitHub are sometimes scarce, so the
   # release starts with the last Mac app and gets the new one when it is built.
