@@ -5,7 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:label="Udo" android:supportsRtl="true"
-        android:theme="@android:style/Theme.Translucent.NoTitleBar">
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
         <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:label="Udo">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://udo.spendplane.com/feed/" />
@@ -23,6 +24,10 @@
                 <data android:scheme="https" android:host="udo.spendplane.com" android:pathPrefix="/chat" />
                 <data android:pathPrefix="/feed" />
             </intent-filter>
+        </activity>
+        <!-- The library switches this on when Udo opens; without it here the app crashes at the start. -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="true">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://udo.spendplane.com/" />
         </activity>
         <service android:name="com.google.androidbrowserhelper.trusted.DelegationService" android:enabled="true" android:exported="true">
             <intent-filter>
