@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+// The build number comes from GitHub, so each push is a newer version that installs over the last one.
+def build = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.spendplane.udo'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.spendplane.udo'
+        minSdk 24
+        targetSdk 36
+        versionCode build
+        versionName "1.0.$build"
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'missing.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias 'udo'
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

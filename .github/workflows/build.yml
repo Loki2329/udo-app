@@ -1,0 +1,72 @@
+# Every push to main builds Udo for Windows, Mac and Android and publishes the three files as a new release.
+# The download buttons on udo.spendplane.com always point at the latest one.
+name: Build and publish
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+concurrency: { group: build, cancel-in-progress: true }
+permissions: { contents: read }
+env: { BUILD_NUMBER: "${{ github.run_number }}" }
+
+jobs:
+  desktop:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, flag: --win, name: windows }
+          - { os: macos-latest, flag: --mac, name: mac }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm version "1.0.$BUILD_NUMBER" --no-git-tag-version --allow-same-version
+      - run: npx electron-builder ${{ matrix.flag }} --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - if: matrix.name == 'mac'
+        run: codesign --verify --deep --strict dist/mac-universal/Udo.app && codesign -dv dist/mac-universal/Udo.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/Udo-Windows.exe
+            desktop/dist/Udo-Windows.exe.blockmap
+            desktop/dist/latest.yml
+            desktop/dist/Udo-Mac.dmg
+
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - name: Build and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/udo.jks"
+          printf %s "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          ./gradlew :app:assembleRelease --console=plain
+          rm "$KEYSTORE_FILE"
+          cp app/build/outputs/apk/release/app-release.apk Udo-Android.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --min-sdk-version 24 Udo-Android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, if-no-files-found: error, path: android/Udo-Android.apk }
+
+  publish:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: |
+          cd files; sha256sum Udo-* | tee SHA256SUMS.txt
+          gh release create "v1.0.$BUILD_NUMBER" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Udo 1.0.$BUILD_NUMBER" --notes "Udo for Windows, Mac and Android. Udo is in private testing, so opening it needs a tester login."
+        env: { GH_TOKEN: "${{ github.token }}" }

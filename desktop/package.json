@@ -1,0 +1,31 @@
+{
+  "name": "udo",
+  "productName": "Udo",
+  "version": "1.0.0",
+  "description": "Udo for Windows and Mac",
+  "author": "Udo <support@spendplane.com>",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "build": "electron-builder --publish never" },
+  "dependencies": { "electron-updater": "^6.8.11" },
+  "devDependencies": { "electron": "^45.8.3", "electron-builder": "^26.18.0" },
+  "build": {
+    "appId": "com.spendplane.udo",
+    "files": ["main.js", "login.html", "login-preload.js", "offline.html", "udo-mark.svg"],
+    "publish": { "provider": "github", "owner": "Loki2329", "repo": "udo-app", "releaseType": "release" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Udo-Windows.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "artifactName": "Udo-Mac.${ext}",
+      "category": "public.app-category.social-networking",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Udo uses the microphone for calls and voice messages.",
+        "NSCameraUsageDescription": "Udo uses the camera for video calls and pictures."
+      }
+    }
+  }
+}
