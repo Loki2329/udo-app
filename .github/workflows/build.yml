@@ -9,13 +9,8 @@ permissions: { contents: read }
 env: { BUILD_NUMBER: "${{ github.run_number }}" }
 
 jobs:
-  desktop:
-    strategy:
-      matrix:
-        include:
-          - { os: windows-latest, flag: --win, name: windows }
-          - { os: macos-latest, flag: --mac, name: mac }
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     defaults: { run: { working-directory: desktop, shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -23,18 +18,34 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: npm ci
       - run: npm version "1.0.$BUILD_NUMBER" --no-git-tag-version --allow-same-version
-      - run: npx electron-builder ${{ matrix.flag }} --publish never
+      - run: npx electron-builder --win --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
-      - if: matrix.name == 'mac'
-        run: codesign --verify --deep --strict dist/mac-universal/Udo.app && codesign -dv dist/mac-universal/Udo.app
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
+          name: windows
           if-no-files-found: error
           path: |
             desktop/dist/Udo-Windows.exe
             desktop/dist/Udo-Windows.exe.blockmap
             desktop/dist/latest.yml
+
+  mac:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npm version "1.0.$BUILD_NUMBER" --no-git-tag-version --allow-same-version
+      - run: npx electron-builder --mac --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - run: codesign --verify --deep --strict dist/mac-universal/Udo.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          if-no-files-found: error
+          path: |
             desktop/dist/Udo-Mac.dmg
 
   android:
@@ -58,15 +69,33 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android, if-no-files-found: error, path: android/Udo-Android.apk }
 
+  # Windows and Android go out as soon as they are ready. Mac machines at GitHub are sometimes scarce, so the
+  # release starts with the last Mac app and gets the new one when it is built.
   publish:
-    needs: [desktop, android]
+    needs: [windows, android]
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: files, merge-multiple: true }
+        with: { pattern: "{windows,android}", path: files, merge-multiple: true }
       - run: |
-          cd files; sha256sum Udo-* | tee SHA256SUMS.txt
-          gh release create "v1.0.$BUILD_NUMBER" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Udo 1.0.$BUILD_NUMBER" --notes "Udo for Windows, Mac and Android. Udo is in private testing, so opening it needs a tester login."
-        env: { GH_TOKEN: "${{ github.token }}" }
+          cd files
+          gh release download --pattern Udo-Mac.dmg || echo "No earlier Mac app"
+          sha256sum Udo-* > SHA256SUMS.txt
+          gh release create "v1.0.$BUILD_NUMBER" * --target "$GITHUB_SHA" --latest --title "Udo 1.0.$BUILD_NUMBER" \
+            --notes "Udo for Windows, Mac and Android. Udo is in private testing, so opening it needs a tester login."
+
+  publish-mac:
+    needs: [mac, publish]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: files }
+      - run: |
+          cd files; T="v1.0.$BUILD_NUMBER"
+          gh release download "$T" --pattern SHA256SUMS.txt
+          grep -v Udo-Mac.dmg SHA256SUMS.txt > sums || true; sha256sum Udo-Mac.dmg >> sums; mv sums SHA256SUMS.txt
+          gh release upload "$T" Udo-Mac.dmg SHA256SUMS.txt --clobber
