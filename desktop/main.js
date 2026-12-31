@@ -1,13 +1,14 @@
 // Udo for Windows and Mac: one window that shows udo.spendplane.com. Everything people see comes from the site,
 // so a change there reaches every installed app at once. This file only does what a website can't.
 const { app, BrowserWindow, Menu, ipcMain, safeStorage, session, shell, systemPreferences } = require('electron');
+const { isUdoUrl, isExternalUrl, opensInBrowser } = require('./navigation');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const HOME = process.env.UDO_URL || 'https://udo.spendplane.com/feed/';
 const ORIGIN = new URL(HOME).origin;
-const isUdo = (u) => { try { return new URL(u).origin === ORIGIN; } catch { return false; } };
-const outside = (u) => { if (/^(https:|mailto:)/i.test(u)) shell.openExternal(u); };
+const isUdo = (u) => isUdoUrl(u, ORIGIN);
+const outside = (u) => { if (isExternalUrl(u)) shell.openExternal(u); };
 
 let win = null;
 const file = (name) => path.join(app.getPath('userData'), name);
@@ -34,9 +35,9 @@ function open() {
 
 // Udo stays in the window; every other link opens in the normal browser.
 app.on('web-contents-created', (_e, contents) => {
-  contents.setWindowOpenHandler(({ url }) => { if (isUdo(url)) win?.loadURL(url); else outside(url); return { action: 'deny' }; });
+  contents.setWindowOpenHandler(({ url }) => { if (isUdo(url) && !opensInBrowser(url)) win?.loadURL(url); else outside(url); return { action: 'deny' }; });
   contents.on('will-navigate', (e, url) => {
-    if (isUdo(url) || url.startsWith('file:') && contents.getURL().startsWith('file:')) return;
+    if (isUdo(url)) return;
     e.preventDefault(); outside(url);
   });
   contents.on('will-attach-webview', (e) => e.preventDefault());
