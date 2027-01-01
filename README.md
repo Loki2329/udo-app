@@ -10,4 +10,4 @@ Udo for Windows, Mac, Android, iPhone and iPad. Each app opens [udo.spendplane.c
 
 Every push to `main` builds and publishes Windows and Android (`.github/workflows/build.yml`). Mac builds run after `MACOS_RELEASE_SIGNING_ENABLED=true` and the signing/notarization secrets are configured; see `docs/release-readiness.md`.
 
-Udo is in private testing. Opening it needs a tester login: support@spendplane.com
+Questions: support@spendplane.com

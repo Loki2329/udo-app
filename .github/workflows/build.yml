@@ -120,7 +120,7 @@ jobs:
           gh release download --pattern Udo-Mac.dmg || echo "No earlier Mac app"
           sha256sum Udo-* > SHA256SUMS.txt
           gh release create "v1.0.$BUILD_NUMBER" * --target "$GITHUB_SHA" --latest --title "Udo 1.0.$BUILD_NUMBER" \
-            --notes "Udo for Windows, Mac and Android. Udo is in private testing, so opening it needs a tester login."
+            --notes "Udo for Windows, Mac and Android."
 
   publish-mac:
     needs: [mac, publish]
