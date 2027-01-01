@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="paper">#F6F3EC</color>
+    <color name="night">#121412</color>
+    <color name="start">@color/paper</color> <!-- behind the logo; dark phones use values-night -->
     <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://udo.spendplane.com\"}}]</string>
 </resources>
